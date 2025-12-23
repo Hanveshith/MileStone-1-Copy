@@ -1,0 +1,136 @@
+_schema-version: 3.3.0
+ID: SalesOrderApproval
+version: 1.0.0
+description: "A simple CAP project."
+parameters:
+  enable-parallel-deployments: true
+  deploy_mode: html5-repo
+build-parameters:
+  before-all:
+    - builder: custom
+      commands:
+        - npm ci
+        - npx cds build --production
+modules:
+  - name: SalesOrderApproval-srv
+    type: nodejs
+    path: gen/srv
+    parameters:
+      instances: 1
+      buildpack: nodejs_buildpack
+    build-parameters:
+      builder: npm-ci
+    provides:
+      - name: srv-api # required by consumers of CAP services (e.g. approuter)
+        properties:
+          srv-url: ${default-url}
+    requires:
+      - name: SalesOrderApproval-auth
+      - name: SalesOrderApproval-db
+      - name: SalesOrderApproval-destination
+
+  - name: SalesOrderApproval-db-deployer
+    type: hdb
+    path: gen/db
+    parameters:
+      buildpack: nodejs_buildpack
+    requires:
+      - name: SalesOrderApproval-db
+  - name: SalesOrderApproval
+    type: approuter.nodejs
+    path: app/
+    parameters:
+      keep-existing-routes: true
+      disk-quota: 256M
+      memory: 256M
+    requires:
+      - name: srv-api
+        group: destinations
+        properties:
+          name: srv-api # must be used in xs-app.json as well
+          url: ~{srv-url}
+          forwardAuthToken: true
+      - name: SalesOrderApproval-auth
+      - name: SalesOrderApproval-html5-runtime
+    provides:
+      - name: app-api
+        properties:
+          app-protocol: ${protocol}
+          app-uri: ${default-uri}
+
+  - name: SalesOrderApproval-app-deployer
+    type: com.sap.application.content
+    path: gen
+    requires:
+      - name: SalesOrderApproval-auth
+      - name: srv-api
+      - name: SalesOrderApproval-html5-repo-host
+        parameters:
+          content-target: true
+          config:
+            HTML5Runtime_enabled: true
+    build-parameters:
+      build-result: app/
+      requires:
+        - name: SalesOrderApprovalsales_order_approval
+          artifacts:
+            - sales_order_approval.zip
+          target-path: app/
+
+  - name: SalesOrderApprovalsales_order_approval
+    type: html5
+    path: app/sales_order_approval
+    build-parameters:
+      build-result: dist
+      builder: custom
+      commands:
+        - npm ci
+        - npm run build
+      supported-platforms:
+        []
+
+resources:
+  - name: SalesOrderApproval-auth
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: xsuaa
+      service-plan: application
+      path: ./xs-security.json
+      config:
+        xsappname: SalesOrderApproval-${org}-${space}
+        tenant-mode: dedicated
+        role-collections:
+          - name: 'SO_MANAGER (SalesOrderApproval ${org}-${space})'
+            description: 'generated'
+            role-template-references:
+              - '$XSAPPNAME.SO_MANAGER'
+          - name: 'SO_EMPLOYEE (SalesOrderApproval ${org}-${space})'
+            description: 'generated'
+            role-template-references:
+              - '$XSAPPNAME.SO_EMPLOYEE'
+        oauth2-configuration:
+          redirect-uris:
+            - https://*~{app-api/app-uri}/**
+    requires:
+      - name: app-api
+  - name: SalesOrderApproval-db
+    type: com.sap.xs.hdi-container
+    parameters:
+      service: hana
+      service-plan: hdi-shared
+  - name: SalesOrderApproval-destination
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: destination
+      service-plan: lite
+
+  - name: SalesOrderApproval-html5-repo-host
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-host
+  - name: SalesOrderApproval-html5-runtime
+    type: org.cloudfoundry.managed-service
+    parameters:
+      service: html5-apps-repo
+      service-plan: app-runtime

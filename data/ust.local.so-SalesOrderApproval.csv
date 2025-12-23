@@ -1,0 +1,4 @@
+ID,salesOrderId,salesOrg,soldToParty,netValue,currency,approvalStatus,createdAt,createdBy,modifiedAt,modifiedBy
+66f56f53-2614-4dde-b593-f0de8d2d5c3f, 23, UST, UST, 8000000, INR, Pending,,,,
+66f56f53-2614-4dde-b593-f0de8d2d5c3g, 2, UST, UST, 3000000, INR, Pending,,,,
+66f56f53-2614-4dde-b593-f0de8d2d5c3r, 3, UST, UST, 2000000, INR, Pending,,,,

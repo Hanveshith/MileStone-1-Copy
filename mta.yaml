@@ -89,6 +89,39 @@ modules:
       supported-platforms:
         []
 
+  - name: SalesOrderApproval-destination-content
+    type: com.sap.application.content
+    build-parameters:
+      no-source: true
+    requires:
+      - name: SalesOrderApproval-destination
+        parameters:
+          content-target: true
+      - name: SalesOrderApproval-html5-repo-host
+        parameters:
+          service-key:
+            name: SalesOrderApproval-html5-repo-key
+      - name: SalesOrderApproval-auth
+        parameters:
+          service-key:
+            name: SalesOrderApproval-xsuaa-key
+    parameters:
+      content:
+        instance:
+          destinations:
+            - Name: SalesOrderApproval_html_repo_host
+              ServiceInstanceName: SalesOrderApproval-html5-repo-host
+              ServiceKeyName: SalesOrderApproval-html5-repo-key
+              sap.cloud.service: SalesOrderApproval
+
+            - Name: SalesOrderApproval_uaa
+              Authentication: OAuth2UserTokenExchange
+              ServiceInstanceName: SalesOrderApproval-auth
+              ServiceKeyName: SalesOrderApproval-xsuaa-key
+              sap.cloud.service: SalesOrderApproval
+          existing_destinations_policy: update
+
+
 resources:
   - name: SalesOrderApproval-auth
     type: org.cloudfoundry.managed-service
